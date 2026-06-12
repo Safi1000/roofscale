@@ -14,15 +14,17 @@ const JOB_OPTIONS = [
 const CHALLENGES = ['Missed calls/leads', 'Low close rate', 'Not enough leads', 'Weak online presence', 'No reviews', 'Hiring']
 
 const EMPTY = {
-  fullName: '', businessName: '', phone: '', location: '',
+  fullName: '', businessName: '', email: '', phone: '', location: '',
   jobsPerMonth: '', challenges: [], isOwner: '', budget: '',
 }
 
 export default function ApplyForm() {
-  const navigate = useNavigate()
-  const reduce = useReducedMotion()
-  const [values, setValues] = useState(EMPTY)
-  const [errors, setErrors] = useState({})
+  const navigate  = useNavigate()
+  const reduce    = useReducedMotion()
+  const [values,  setValues]  = useState(EMPTY)
+  const [errors,  setErrors]  = useState({})
+  const [sending, setSending] = useState(false)
+  const [sendErr, setSendErr] = useState(false)
   const fieldRefs = useRef({})
 
   const setField = (name, value) => {
@@ -40,20 +42,22 @@ export default function ApplyForm() {
 
   const validate = () => {
     const e = {}
-    if (!values.fullName.trim()) e.fullName = 'Please enter your full name.'
+    if (!values.fullName.trim())     e.fullName     = 'Please enter your full name.'
     if (!values.businessName.trim()) e.businessName = 'Please enter your business name.'
+    if (!values.email.trim())        e.email        = 'Please enter your email address.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) e.email = 'Enter a valid email address.'
     const digits = values.phone.replace(/[^0-9]/g, '')
-    if (!values.phone.trim()) e.phone = 'Please enter your phone number.'
-    else if (digits.length < 10) e.phone = 'Enter a valid phone number (at least 10 digits).'
-    if (!values.location.trim()) e.location = 'Please enter your city and state.'
-    if (!values.jobsPerMonth) e.jobsPerMonth = 'Please choose how many jobs you do per month.'
+    if (!values.phone.trim())        e.phone        = 'Please enter your phone number.'
+    else if (digits.length < 10)     e.phone        = 'Enter a valid phone number (at least 10 digits).'
+    if (!values.location.trim())     e.location     = 'Please enter your city and state.'
+    if (!values.jobsPerMonth)        e.jobsPerMonth = 'Please choose how many jobs you do per month.'
     if (values.challenges.length === 0) e.challenges = 'Pick at least one challenge.'
-    if (!values.isOwner) e.isOwner = 'Please let us know if you are the decision maker.'
-    if (!values.budget) e.budget = 'Please select an answer.'
+    if (!values.isOwner)             e.isOwner      = 'Please let us know if you are the decision maker.'
+    if (!values.budget)              e.budget       = 'Please select an answer.'
     return e
   }
 
-  const handleSubmit = (ev) => {
+  const handleSubmit = async (ev) => {
     ev.preventDefault()
     const e = validate()
     setErrors(e)
@@ -63,9 +67,21 @@ export default function ApplyForm() {
       if (ref && ref.focus) ref.focus()
       return
     }
-    const answers = { ...values }
+
+    setSending(true)
+    setSendErr(false)
+
+    const answers   = { ...values }
     const qualified = isQualified(answers)
-    sendLead({ qualified, submittedAt: new Date().toISOString(), answers })
+    const ok = await sendLead({ qualified, submittedAt: new Date().toISOString(), answers })
+
+    setSending(false)
+
+    if (!ok) {
+      setSendErr(true)
+      return
+    }
+
     navigate(`/thank-you?q=${qualified ? '1' : '0'}`)
   }
 
@@ -76,7 +92,7 @@ export default function ApplyForm() {
           Apply For Your Free Growth Audit
         </Reveal>
         <Reveal as="p" className="apply-sub" delay={0.05}>
-          Limited spots. Takes about 60 seconds, and there's no obligation.
+          Limited spots. Takes about 60 seconds, and there&apos;s no obligation.
         </Reveal>
 
         <Reveal as="form" className="form-card" onSubmit={handleSubmit} noValidate>
@@ -87,8 +103,12 @@ export default function ApplyForm() {
               value={values.businessName} onChange={setField} error={errors.businessName} registerRef={registerRef} />
           </div>
           <div className="field-row">
+            <Text name="email" label="Email address" type="email" inputMode="email" autoComplete="email"
+              value={values.email} onChange={setField} error={errors.email} registerRef={registerRef} />
             <Text name="phone" label="Phone number" type="tel" inputMode="tel" autoComplete="tel"
               value={values.phone} onChange={setField} error={errors.phone} registerRef={registerRef} />
+          </div>
+          <div className="field-row field-row--single">
             <Text name="location" label="City / State" autoComplete="address-level2"
               value={values.location} onChange={setField} error={errors.location} registerRef={registerRef} />
           </div>
@@ -131,13 +151,29 @@ export default function ApplyForm() {
             reduce={reduce}
           />
 
+          <AnimatePresence>
+            {sendErr && (
+              <motion.p
+                className="err"
+                style={{ textAlign: 'center', fontSize: '0.95rem' }}
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+              >
+                Something went wrong sending your application. Please try again or email us directly.
+              </motion.p>
+            )}
+          </AnimatePresence>
+
           <motion.button
             type="submit"
             className="btn btn--cta btn--full form-card__submit"
-            whileHover={reduce ? {} : { y: -2, x: -2, boxShadow: '6px 6px 0 var(--asphalt)' }}
-            whileTap={reduce ? {} : { y: 2, x: 2, boxShadow: '2px 2px 0 var(--asphalt)' }}
+            disabled={sending}
+            whileHover={reduce || sending ? {} : { y: -2, x: -2, boxShadow: '6px 6px 0 var(--asphalt)' }}
+            whileTap={reduce || sending ? {} : { y: 2, x: 2, boxShadow: '2px 2px 0 var(--asphalt)' }}
+            style={{ opacity: sending ? 0.75 : 1, cursor: sending ? 'wait' : 'pointer' }}
           >
-            Book My Free Audit Call
+            {sending ? 'Sending\u2026' : 'Book My Free Audit Call'}
           </motion.button>
 
           <Objections />
@@ -174,9 +210,9 @@ function ChipGroup({ legend, options, multi, value, onSelect, error, registerRef
       <legend>{legend}</legend>
       <div className="chips">
         {options.map((opt, i) => {
-          const val = typeof opt === 'string' ? opt : opt.value
+          const val   = typeof opt === 'string' ? opt : opt.value
           const label = typeof opt === 'string' ? opt : opt.label
-          const on = isOn(val)
+          const on    = isOn(val)
           return (
             <motion.button
               key={val}

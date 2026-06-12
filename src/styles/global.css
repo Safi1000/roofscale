@@ -442,6 +442,7 @@ body {
   box-shadow: 0 34px 70px -45px rgba(32,33,28,0.5);
 }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.field-row--single { grid-template-columns: 1fr; max-width: calc(50% - 0.7rem); }
 .field { display: grid; gap: 0.55rem; border: none; min-width: 0; padding: 0; margin: 0; }
 .field > label, .field > legend { font-weight: 600; font-size: 0.98rem; color: var(--asphalt); padding: 0; }
 .field > legend { margin-bottom: 0.35rem; }
@@ -645,7 +646,7 @@ body {
   .footer__top { grid-template-columns: 1fr; }
   .system__chart { display: none; }
   .system-steps { display: grid; }
-  .field-row { grid-template-columns: 1fr; }
+  .field-row, .field-row--single { grid-template-columns: 1fr; max-width: 100%; }
 }
 @media (max-width: 380px) { .video__poster-text { font-size: 1.2rem; } }
 
